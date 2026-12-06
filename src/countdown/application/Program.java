@@ -4,6 +4,7 @@ import countdown.enums.CategoriaEvento;
 import countdown.exception.DataInvalidaException;
 import countdown.model.EventoTemporal;
 import countdown.model.TempoDetalhado;
+import countdown.repository.EventoRepository;
 import countdown.service.CalculadoraTempoService;
 
 import java.time.LocalDateTime;
@@ -19,10 +20,10 @@ public class Program {
         DateTimeFormatter fmt = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
         CalculadoraTempoService service = new CalculadoraTempoService();
         List<EventoTemporal> eventos = new ArrayList<>();
+        EventoRepository repository = new EventoRepository();
 
-        eventos.add(new EventoTemporal(1, "Início da jornada Java", LocalDateTime.of(2026, 3, 2, 8, 0), CategoriaEvento.CARREIRA));
-        eventos.add(new EventoTemporal(2, "Meta: Primeiras candidaturas Java Jr", LocalDateTime.of(2026, 12, 30, 10, 0), CategoriaEvento.CARREIRA));
-        int proximoId = 3;
+        repository.adicionar("Início da jornada Java", LocalDateTime.of(2026, 3, 2, 8, 0), CategoriaEvento.CARREIRA);
+        repository.adicionar("Meta: Primeiras candidaturas Java Jr", LocalDateTime.of(2026, 12, 30, 10, 0), CategoriaEvento.CARREIRA);
 
         try (Scanner sc = new Scanner(System.in)) {
             int opcao = -1;
@@ -32,6 +33,7 @@ public class Program {
                 System.out.println("1 - Cadastrar novo marco temporal");
                 System.out.println("2 - Listar todos os marcos (ordenados por data)");
                 System.out.println("3 - Filtrar marcos por categoria");
+                System.out.println("4 - Remover marco por ID");
                 System.out.println("0 - Sair");
                 System.out.print("Escolha uma opção: ");
 
@@ -54,10 +56,10 @@ public class Program {
                             System.out.print("Categoria (ESTUDO, CARREIRA, PROJETO, PESSOAL): ");
                             CategoriaEvento categoria = CategoriaEvento.valueOf(sc.nextLine().trim().toUpperCase());
 
-                            eventos.add(new EventoTemporal(proximoId++, titulo, dataHora, categoria));
+                            repository.adicionar(titulo, dataHora, categoria);
                             System.out.println("Marco cadastrado com sucesso!");
                         } catch (DateTimeParseException e) {
-                            System.out.println("Data inválida. Use exatamente o formato dd/MM/yyyy HH:mm (ex: 25/12/2026 18:00).");
+                            System.out.println("Data inválida. Use o formato dd/MM/yyyy HH:mm (ex: 25/12/2026 18:00).");
                         } catch (IllegalArgumentException e) {
                             System.out.println("Categoria inválida. Escolha entre: ESTUDO, CARREIRA, PROJETO ou PESSOAL.");
                         } catch (DataInvalidaException e) {
@@ -66,21 +68,20 @@ public class Program {
                     }
                     case 2 -> {
                         LocalDateTime agora = LocalDateTime.now();
-                        System.out.println("\n--- Marcos Cadastrados ---");
-                        eventos.stream()
-                                .sorted(Comparator.comparing(EventoTemporal::getDataHora))
-                                .forEach(ev -> exibirEvento(ev, service, agora, fmt));
+                        List<EventoTemporal> lista = repository.listarOrdenadosPorData();
+                        if (lista.isEmpty()) {
+                            System.out.println("Nenhum marco cadastrado.");
+                        } else {
+                            System.out.println("\n--- Marcos Cadastrados ---");
+                            lista.forEach(ev -> exibirEvento(ev, service, agora, fmt));
+                        }
                     }
                     case 3 -> {
                         System.out.print("Qual categoria deseja filtrar? (ESTUDO, CARREIRA, PROJETO, PESSOAL): ");
                         try {
                             CategoriaEvento filtro = CategoriaEvento.valueOf(sc.nextLine().trim().toUpperCase());
                             LocalDateTime agora = LocalDateTime.now();
-
-                            List<EventoTemporal> filtrados = eventos.stream()
-                                    .filter(ev -> ev.getCategoria() == filtro)
-                                    .sorted(Comparator.comparing(EventoTemporal::getDataHora))
-                                    .toList();
+                            List<EventoTemporal> filtrados = repository.filtrarPorCategoria(filtro);
 
                             if (filtrados.isEmpty()) {
                                 System.out.println("Nenhum marco encontrado nessa categoria.");
@@ -89,6 +90,20 @@ public class Program {
                             }
                         } catch (IllegalArgumentException e) {
                             System.out.println("Categoria inválida.");
+                        }
+                    }
+                    case 4 -> {
+                        System.out.print("Digite o ID do marco para remover: ");
+                        try {
+                            int id = Integer.parseInt(sc.nextLine().trim());
+                            boolean removido = repository.removerPorId(id);
+                            if (removido) {
+                                System.out.println("Marco #" + id + " removido com sucesso!");
+                            } else {
+                                System.out.println("Nenhum marco encontrado com o ID #" + id + ".");
+                            }
+                        } catch (NumberFormatException e) {
+                            System.out.println("ID inválido. Digite apenas números.");
                         }
                     }
                     case 0 -> System.out.println("Encerrando Countdown Tracker...");
